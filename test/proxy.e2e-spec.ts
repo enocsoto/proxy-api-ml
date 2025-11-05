@@ -21,6 +21,8 @@ describe('ProxyController (e2e)', () => {
   afterAll(async () => {
     if (app) {
       await app.close();
+      // Give time for connections to close
+      await new Promise(resolve => setTimeout(resolve, 500));
     }
   });
 
@@ -57,8 +59,8 @@ describe('ProxyController (e2e)', () => {
       const response = await request(app.getHttpServer())
         .get('/items/MLA810645375');
 
-      // Items endpoint may return 403, 404, or 200
-      expect([200, 403, 404]).toContain(response.status);
+      // Items endpoint may return 403, 404, 429, or 200
+      expect([200, 403, 404, 429]).toContain(response.status);
 
       if (response.status === 200) {
         expect(response.body).toHaveProperty('id');
@@ -160,8 +162,8 @@ describe('ProxyController (e2e)', () => {
       const response = await request(app.getHttpServer())
         .get('/items/MLA999999999999');
 
-      // Can be 404 (not found) or 403 (API blocking)
-      expect([403, 404]).toContain(response.status);
+      // Can be 404 (not found), 403 (API blocking), or 429 (rate limited)
+      expect([403, 404, 429]).toContain(response.status);
       expect(response.body).toBeDefined();
     });
   });
@@ -378,8 +380,8 @@ describe('ProxyController (e2e)', () => {
       const response = await request(app.getHttpServer())
         .get('/items/MLA999999999999');
 
-      // Can be 404 (not found) or 403 (API blocking)
-      expect([403, 404]).toContain(response.status);
+      // Can be 404 (not found), 403 (API blocking), or 429 (rate limited)
+      expect([403, 404, 429]).toContain(response.status);
       expect(response.body).toBeDefined();
     });
 

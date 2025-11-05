@@ -1,11 +1,11 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { RateLimiterRedis } from 'rate-limiter-flexible';
 import Redis from 'ioredis';
 import { RateLimitResult } from './interfaces/rate-limit.interface';
 
 @Injectable()
-export class RateLimiterService implements OnModuleInit {
+export class RateLimiterService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RateLimiterService.name);
   private redisClient: Redis;
   private ipLimiter: RateLimiterRedis;
@@ -176,6 +176,14 @@ export class RateLimiterService implements OnModuleInit {
       // Default to 1 minute from now
       const duration = this.configService.get<number>('rateLimit.ip.duration') || 60;
       return new Date(Date.now() + duration * 1000);
+    }
+  }
+
+  async onModuleDestroy() {
+    if (this.redisClient) {
+      this.logger.log('Disconnecting from Redis...');
+      await this.redisClient.quit();
+      this.logger.log('✅ Disconnected from Redis');
     }
   }
 }
