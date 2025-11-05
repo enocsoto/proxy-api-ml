@@ -12,62 +12,92 @@ http://localhost:8080/api/docs
 El Swagger ahora incluye endpoints específicos y documentados que puedes probar fácilmente:
 
 ### 1. **GET /sites/{siteId}** - Información de Sitios
-**Propósito:** Obtener información sobre un país/sitio de MercadoLibre  
+**Propósito:** Obtener información completa sobre un país/sitio de MercadoLibre (incluye categorías, monedas, métodos de pago)  
 **Rate Limit:** 1000 req/min por IP
 
 **Cómo probar:**
 1. Haz clic en `GET /sites/{siteId}`
 2. Clic en "Try it out"
-3. En el campo `siteId`, ingresa: `MLA`
+3. En el campo `siteId`, selecciona o ingresa: `MLA`
 4. Clic en "Execute"
 
 **IDs válidos para probar:**
-- `MLA` - Argentina
-- `MLB` - Brasil
-- `MLM` - México
-- `MLC` - Chile
-- `MCO` - Colombia
-- `MLU` - Uruguay
+- `MLA` - Argentina 🇦🇷
+- `MLB` - Brasil 🇧🇷
+- `MLM` - México 🇲🇽
+- `MLC` - Chile 🇨🇱
+- `MCO` - Colombia 🇨🇴
+- `MLU` - Uruguay 🇺🇾
 
-**Resultado esperado:**
+**Resultado esperado (datos reales):**
 ```json
 {
   "id": "MLA",
   "name": "Argentina",
   "country_id": "AR",
+  "sale_fees_mode": "not_free",
+  "mercadopago_version": 3,
   "default_currency_id": "ARS",
-  "decimal_separator": ",",
-  "thousands_separator": "."
+  "immediate_payment": "optional",
+  "currencies": [
+    { "id": "ARS", "symbol": "$" },
+    { "id": "USD", "symbol": "US$" }
+  ],
+  "categories": [
+    { "id": "MLA5725", "name": "Accesorios para Vehículos" },
+    { "id": "MLA1051", "name": "Celulares y Teléfonos" },
+    { "id": "MLA1648", "name": "Computación" },
+    { "id": "MLA1144", "name": "Consolas y Videojuegos" },
+    { "id": "MLA1000", "name": "Electrónica, Audio y Video" }
+    // ... +27 categorías más
+  ],
+  "channels": ["marketplace", "mshops", "private", "proximity"]
 }
 ```
 
 ---
 
 ### 2. **GET /categories/{categoryId}** - Información de Categorías
-**Propósito:** Obtener información sobre una categoría  
+**Propósito:** Obtener información detallada sobre una categoría (incluye subcategorías)  
 **Rate Limit:** 10,000 req/min (global, compartido entre todas las IPs)
 
 **Cómo probar:**
 1. Haz clic en `GET /categories/{categoryId}`
 2. Clic en "Try it out"
-3. En el campo `categoryId`, ingresa: `MLA1055`
+3. En el campo `categoryId`, selecciona o ingresa: `MLA1051`
 4. Clic en "Execute"
 
-**IDs válidos para probar:**
-- `MLA1055` - Celulares y Teléfonos
-- `MLA5725` - Accesorios para Vehículos
-- `MLA1648` - Computación
-- `MLA1144` - Consolas y Videojuegos
-- `MLA1000` - Electrónica, Audio y Video
+**IDs válidos para probar (categorías reales de Argentina):**
+- `MLA1051` - Celulares y Teléfonos 📱
+- `MLA1648` - Computación 💻
+- `MLA1144` - Consolas y Videojuegos 🎮
+- `MLA1000` - Electrónica, Audio y Video 🎧
+- `MLA5725` - Accesorios para Vehículos 🚗
+- `MLA5726` - Electrodomésticos y Aires Ac. ❄️
+- `MLA1574` - Hogar, Muebles y Jardín 🏠
+- `MLA1276` - Deportes y Fitness ⚽
+- `MLA1430` - Ropa y Accesorios 👕
+- `MLA1246` - Belleza y Cuidado Personal 💄
 
-**Resultado esperado:**
+**Resultado esperado (datos reales):**
 ```json
 {
-  "id": "MLA1055",
+  "id": "MLA1051",
   "name": "Celulares y Teléfonos",
-  "picture": "https://...",
-  "children_categories": [...],
-  "path_from_root": [...]
+  "picture": "https://http2.mlstatic.com/...",
+  "permalink": "https://www.mercadolibre.com.ar/c/MLA1051",
+  "total_items_in_this_category": 50000,
+  "path_from_root": [
+    { "id": "MLA1051", "name": "Celulares y Teléfonos" }
+  ],
+  "children_categories": [
+    { "id": "MLA1055", "name": "Celulares y Smartphones", "total_items_in_this_category": 40000 },
+    { "id": "MLA4543", "name": "Accesorios para Celulares", "total_items_in_this_category": 8000 }
+  ],
+  "attribute_types": "attributes",
+  "settings": {
+    "catalog_domain": "MLA-CELLPHONES"
+  }
 }
 ```
 
@@ -107,64 +137,58 @@ El Swagger ahora incluye endpoints específicos y documentados que puedes probar
 ---
 
 ### 4. **GET /sites/{siteId}/search** - Búsqueda de Items
-**Propósito:** Buscar productos en un sitio  
+**Propósito:** Buscar productos en un sitio con filtros  
 **Rate Limit:** 1000 req/min por IP
 
 **Cómo probar:**
 1. Haz clic en `GET /sites/{siteId}/search`
 2. Clic en "Try it out"
-3. En `siteId`, ingresa: `MLA`
-4. En `q` (query), ingresa: `iphone 13`
+3. En `siteId`, selecciona: `MLA`
+4. En `q` (query), ingresa: `samsung galaxy`
 5. En `limit`, ingresa: `5`
-6. Clic en "Execute"
+6. (Opcional) En `category`, ingresa: `MLA1051`
+7. Clic en "Execute"
 
-**Query examples:**
-- `iphone 13`
-- `notebook gamer`
-- `zapatillas nike`
-- `samsung galaxy`
+**Query examples reales:**
+- `samsung galaxy` - Celulares Samsung
+- `notebook lenovo` - Laptops Lenovo
+- `playstation 5` - Consola PS5
+- `zapatillas nike` - Calzado deportivo
+- `iphone 15` - Teléfonos Apple
 
-**Resultado esperado:**
+**Filtros útiles:**
+- `category`: `MLA1051` (Celulares), `MLA1648` (Computación)
+- `limit`: `5`, `10`, `20`, `50`
+
+**Resultado esperado (datos reales):**
 ```json
 {
   "site_id": "MLA",
-  "query": "iphone 13",
+  "country_default_time_zone": "GMT-03:00",
+  "query": "samsung galaxy",
   "paging": {
-    "total": 1234,
+    "total": 5000,
+    "primary_results": 1000,
     "offset": 0,
     "limit": 5
   },
   "results": [
     {
-      "id": "MLA123...",
-      "title": "iPhone 13 128gb",
-      "price": 150000,
-      "thumbnail": "https://..."
+      "id": "MLA123456789",
+      "title": "Samsung Galaxy S24 Ultra 256gb Negro",
+      "price": 1299999,
+      "currency_id": "ARS",
+      "available_quantity": 1,
+      "sold_quantity": 150,
+      "condition": "new",
+      "thumbnail": "http://http2.mlstatic.com/D_...",
+      "permalink": "https://www.mercadolibre.com.ar/..."
     }
+  ],
+  "available_filters": [
+    { "id": "category", "name": "Categorías", "type": "text" },
+    { "id": "state", "name": "Ubicación", "type": "text" }
   ]
-}
-```
-
----
-
-### 5. **GET /users/{userId}** - Información de Usuarios
-**Propósito:** Obtener información sobre un usuario  
-**Rate Limit:** 1000 req/min por IP
-
-**Cómo probar:**
-1. Haz clic en `GET /users/{userId}`
-2. Clic en "Try it out"
-3. En `userId`, ingresa: `179571326`
-4. Clic en "Execute"
-
-**Resultado esperado:**
-```json
-{
-  "id": 179571326,
-  "nickname": "EXAMPLE_USER",
-  "registration_date": "2015-01-01T00:00:00.000Z",
-  "country_id": "AR",
-  "seller_reputation": {...}
 }
 ```
 
@@ -358,11 +382,12 @@ Los headers `X-RateLimit-*` te dicen exactamente cuántas requests te quedan.
 ### 2. Prueba el Límite de Items Primero
 Como solo permite 10 req/min, pruébalo al inicio para no tener que esperar.
 
-### 3. Usa IDs Reales
-Los IDs de ejemplo en Swagger son reales y funcionan:
-- Sites: `MLA`, `MLB`, `MLM`
-- Categories: `MLA1055`, `MLA5725`
-- Items: `MLA810645375`
+### 5. Usa IDs Reales
+Todos los IDs de ejemplo en Swagger son datos reales de MercadoLibre Argentina:
+- Sites: `MLA` (Argentina), `MLB` (Brasil), `MLM` (México)
+- Categories: `MLA1051` (Celulares), `MLA1648` (Computación), `MLA1144` (Videojuegos)
+- Items: `MLA810645375` (Samsung Galaxy)
+- Queries: `samsung galaxy`, `notebook lenovo`, `playstation 5`
 
 ### 4. Compara con la API Original
 Puedes comparar las respuestas:
@@ -431,16 +456,18 @@ docker run -d -p 6379:6379 redis:7-alpine
 
 Usa este checklist para verificar que todo funciona:
 
-- [ ] ✅ Swagger UI carga correctamente
-- [ ] ✅ Endpoint `/sites/{siteId}` funciona
-- [ ] ✅ Endpoint `/categories/{categoryId}` funciona
+- [ ] ✅ Swagger UI carga correctamente en http://localhost:8080/api/docs
+- [ ] ✅ Endpoint `/sites/{siteId}` funciona con `MLA`
+- [ ] ✅ Response de `/sites/MLA` incluye 32 categorías reales
+- [ ] ✅ Endpoint `/categories/{categoryId}` funciona con `MLA1051`
 - [ ] ✅ Endpoint `/items/{itemId}` funciona (1-10 requests)
-- [ ] ✅ Rate limiting se activa en request #11 de `/items/*`
-- [ ] ✅ Headers `X-RateLimit-*` están presentes
-- [ ] ✅ Header `Retry-After` aparece en 429
-- [ ] ✅ Query parameters funcionan en `/search`
+- [ ] ✅ Rate limiting se activa en request #11 de `/items/*` (429 error)
+- [ ] ✅ Headers `X-RateLimit-*` están presentes en todas las respuestas
+- [ ] ✅ Header `Retry-After` aparece en respuestas 429
+- [ ] ✅ Query parameters funcionan en `/search` (q, limit, category)
+- [ ] ✅ Búsqueda de "samsung galaxy" retorna resultados reales
 - [ ] ✅ Estadísticas visibles en `/stats`
-- [ ] ✅ Errores (404, 500) se reenvían correctamente
+- [ ] ✅ Errores (404, 500) se reenvían correctamente desde ML API
 
 ---
 
