@@ -110,9 +110,31 @@ export class ProxyService {
 
   private extractHeaders(response: AxiosResponse): Record<string, string> {
     const headers: Record<string, string> = {};
+    
+    // Headers that should not be forwarded to avoid conflicts
+    const headersToSkip = [
+      'content-length',
+      'transfer-encoding',
+      'connection',
+      'keep-alive',
+      'host',
+      'upgrade',
+      'proxy-connection',
+      'proxy-authenticate',
+      'proxy-authorization',
+      'te',
+      'trailers',
+    ];
 
     if (response.headers) {
       Object.entries(response.headers).forEach(([key, value]) => {
+        const lowerKey = key.toLowerCase();
+        
+        // Skip problematic headers
+        if (headersToSkip.includes(lowerKey)) {
+          return;
+        }
+        
         if (typeof value === 'string') {
           headers[key] = value;
         } else if (Array.isArray(value)) {

@@ -7,29 +7,26 @@ Una vez que el servidor esté corriendo, accede a:
 http://localhost:8080/api/docs
 ```
 
-## 🎯 Endpoints Disponibles para Testing
+---
 
-El Swagger ahora incluye endpoints específicos y documentados que puedes probar fácilmente:
+## 🎯 Endpoints Disponibles
 
 ### 1. **GET /sites/{siteId}** - Información de Sitios
-**Propósito:** Obtener información completa sobre un país/sitio de MercadoLibre (incluye categorías, monedas, métodos de pago)  
-**Rate Limit:** 1000 req/min por IP
+**Rate Limit:** 1,000 req/min por IP
 
-**Cómo probar:**
-1. Haz clic en `GET /sites/{siteId}`
-2. Clic en "Try it out"
-3. En el campo `siteId`, selecciona o ingresa: `MLA`
-4. Clic en "Execute"
-
-**IDs válidos para probar:**
+**IDs válidos:**
 - `MLA` - Argentina 🇦🇷
 - `MLB` - Brasil 🇧🇷
 - `MLM` - México 🇲🇽
 - `MLC` - Chile 🇨🇱
-- `MCO` - Colombia 🇨🇴
-- `MLU` - Uruguay 🇺🇾
 
-**Resultado esperado (datos reales):**
+**Pasos:**
+1. En Swagger, abre `GET /sites/{siteId}`
+2. Click en "Try it out"
+3. Ingresa `siteId`: `MLA`
+4. Click en "Execute"
+
+**Resultado esperado:**
 ```json
 {
   "id": "MLA",
@@ -37,25 +34,378 @@ El Swagger ahora incluye endpoints específicos y documentados que puedes probar
   "country_id": "AR",
   "sale_fees_mode": "not_free",
   "mercadopago_version": 3,
-  "default_currency_id": "ARS",
-  "immediate_payment": "optional",
-  "currencies": [
-    { "id": "ARS", "symbol": "$" },
-    { "id": "USD", "symbol": "US$" }
-  ],
-  "categories": [
-    { "id": "MLA5725", "name": "Accesorios para Vehículos" },
-    { "id": "MLA1051", "name": "Celulares y Teléfonos" },
-    { "id": "MLA1648", "name": "Computación" },
-    { "id": "MLA1144", "name": "Consolas y Videojuegos" },
-    { "id": "MLA1000", "name": "Electrónica, Audio y Video" }
-    // ... +27 categorías más
-  ],
-  "channels": ["marketplace", "mshops", "private", "proximity"]
+  "default_currency_id": "ARS"
 }
 ```
 
 ---
+
+### 2. **GET /categories/{categoryId}** - Información de Categorías
+**Rate Limit:** 10,000 req/min (global)
+
+**IDs válidos (Argentina):**
+- `MLA1051` - Celulares y Teléfonos
+- `MLA1648` - Computación
+- `MLA1144` - Consolas y Videojuegos
+- `MLA1000` - Electrónica
+
+**Pasos:**
+1. En Swagger, abre `GET /categories/{categoryId}`
+2. Click en "Try it out"
+3. Ingresa `categoryId`: `MLA1051`
+4. Click en "Execute"
+
+**Resultado esperado:**
+```json
+{
+  "id": "MLA1051",
+  "name": "Celulares y Teléfonos",
+  "picture": "https://...",
+  "total_items_in_this_category": 50000,
+  "children_categories": [...]
+}
+```
+
+---
+
+### 3. **GET /items/{itemId}** - Información de Items ⚠️
+**Rate Limit:** 10 req/min por IP (MUY ESTRICTO)
+
+**IDs válidos:**
+- `MLA810645375` - Ejemplo de producto
+
+**Pasos:**
+1. En Swagger, abre `GET /items/{itemId}`
+2. Click en "Try it out"
+3. Ingresa `itemId`: `MLA810645375`
+4. Click en "Execute"
+
+**⚠️ IMPORTANTE:** Solo 10 requests por minuto. Después recibirás error 429.
+
+**Resultado esperado:**
+```json
+{
+  "id": "MLA810645375",
+  "title": "Samsung Galaxy...",
+  "price": 89999,
+  "currency_id": "ARS",
+  "available_quantity": 10
+}
+```
+
+---
+
+### 4. **GET /sites/{siteId}/search** - Búsqueda de Items
+**Rate Limit:** 1,000 req/min por IP
+
+**Parámetros query:**
+- `q` - Búsqueda (ej: "samsung galaxy")
+- `limit` - Cantidad de resultados (5-50)
+- `category` - Filtro por categoría (opcional)
+
+**Pasos:**
+1. En Swagger, abre `GET /sites/{siteId}/search`
+2. Click en "Try it out"
+3. Rellena:
+   - `siteId`: `MLA`
+   - `q`: `samsung`
+   - `limit`: `5`
+4. Click en "Execute"
+
+**Resultado esperado:**
+```json
+{
+  "site_id": "MLA",
+  "query": "samsung",
+  "paging": {
+    "total": 5000,
+    "limit": 5,
+    "offset": 0
+  },
+  "results": [
+    {
+      "id": "MLA...",
+      "title": "Samsung Galaxy...",
+      "price": 1299999,
+      "thumbnail": "..."
+    }
+  ]
+}
+```
+
+---
+
+## 📊 Endpoints de Estadísticas
+
+### **GET /stats** - Ver Estadísticas
+**Rate Limit:** Sin límite específico (contador global)
+
+**Pasos:**
+1. En Swagger, abre `GET /stats`
+2. Click en "Try it out"
+3. Click en "Execute"
+
+**Resultado esperado:**
+```json
+{
+  "totalRequests": 1234,
+  "rateLimitedRequests": 56,
+  "topPaths": [
+    { "path": "/sites/MLA", "count": 500 },
+    { "path": "/categories/MLA1051", "count": 300 }
+  ],
+  "topIps": [
+    { "ip": "127.0.0.1", "count": 800 }
+  ],
+  "uptime": 3600,
+  "timestamp": "2024-11-01T10:00:00.000Z"
+}
+```
+
+---
+
+### **POST /stats/reset** - Resetear Estadísticas
+**Resultado:** 204 No Content (sin body)
+
+**Pasos:**
+1. En Swagger, abre `POST /stats/reset`
+2. Click en "Try it out"
+3. Click en "Execute"
+
+**Resultado esperado:**
+```
+Response code: 204
+Response body: (vacío)
+```
+
+Después de reset, `totalRequests` vuelve a 0.
+
+---
+
+## ✅ Casos de Prueba Recomendados
+
+### Test 1: Request Básico Exitoso
+**Objetivo:** Verificar que el proxy funciona
+
+**Pasos:**
+1. Ejecuta `GET /sites/MLA`
+2. Verifica status: `200`
+3. Verifica que tiene `id: "MLA"`
+4. Observa headers `X-RateLimit-Remaining`
+
+**Resultado esperado:**
+- ✅ Status: 200
+- ✅ Body: JSON válido
+- ✅ Headers de rate limit presentes
+
+---
+
+### Test 2: Rate Limiting /items/* (10/min por IP)
+**Objetivo:** Verificar que el rate limit funciona
+
+**Pasos:**
+1. Ejecuta `GET /items/MLA810645375` → OK
+2. Repite 9 veces más (total 10)
+3. Ejecuta request #11
+4. Verifica status: `429 Too Many Requests`
+5. Observa header `Retry-After`
+
+**Resultado esperado:**
+- ✅ Requests 1-10: Status 200
+- ✅ Request 11: Status 429
+- ✅ Body: `{ "statusCode": 429, "error": "Too Many Requests" }`
+- ✅ Header: `Retry-After: 60`
+
+---
+
+### Test 3: Headers de Rate Limiting
+**Objetivo:** Ver cómo cambian los contadores
+
+**Pasos:**
+1. Ejecuta `GET /sites/MLA`
+2. Observa header: `X-RateLimit-Remaining: 999`
+3. Ejecuta nuevamente `GET /sites/MLA`
+4. Observa header: `X-RateLimit-Remaining: 998`
+
+**Resultado esperado:**
+- ✅ Contador decrementa con cada request
+- ✅ `X-RateLimit-Reset` es un timestamp futuro
+
+---
+
+### Test 4: Query Parameters
+**Objetivo:** Verificar que los parámetros se reenvían
+
+**Pasos:**
+1. Ejecuta `GET /sites/MLA/search` con:
+   - `q`: "iphone"
+   - `limit`: "5"
+2. Verifica que `results.length <= 5`
+
+**Resultado esperado:**
+- ✅ Status: 200
+- ✅ `paging.limit: 5`
+- ✅ Items contienen "iphone" en título
+
+---
+
+### Test 5: Estadísticas
+**Objetivo:** Verificar que los stats se registran
+
+**Pasos:**
+1. Haz varias requests a `GET /sites/MLA`
+2. Ejecuta `GET /stats`
+3. Verifica que `totalRequests > 0`
+4. Verifica que `/sites/MLA` aparece en `topPaths`
+
+**Resultado esperado:**
+- ✅ `totalRequests`: incrementa
+- ✅ `topPaths`: contiene `/sites/MLA`
+- ✅ `topIps`: contiene tu IP (127.0.0.1)
+
+---
+
+## 📖 Interpretar Respuestas
+
+### ✅ Respuesta Exitosa (200)
+```http
+HTTP/1.1 200 OK
+X-RateLimit-Remaining: 995
+X-RateLimit-Reset: 1698765432
+Content-Type: application/json
+
+{
+  "id": "MLA",
+  "name": "Argentina",
+  ...
+}
+```
+
+**Qué observar:**
+- ✅ Status 200 = Success
+- 📊 `X-RateLimit-Remaining: 995` = Te quedan 995 requests
+- ⏰ `X-RateLimit-Reset` = Unix timestamp del reset
+
+---
+
+### ❌ Rate Limit Excedido (429)
+```http
+HTTP/1.1 429 Too Many Requests
+Retry-After: 45
+X-RateLimit-Remaining: 0
+X-RateLimit-Reset: 1698765432
+
+{
+  "statusCode": 429,
+  "error": "Too Many Requests",
+  "message": "Rate limit exceeded for IP xxx.xxx.xxx.xxx on path /items/MLA123",
+  "retryAfter": 45
+}
+```
+
+**Qué hacer:**
+- ⏸️ Esperar los segundos indicados en `Retry-After`
+- 🔄 Luego reintentar la request
+
+---
+
+### ⚠️ Error del Target API (404, 500, etc.)
+```http
+HTTP/1.1 404 Not Found
+
+{
+  "error": "Not Found",
+  "message": "Item not found"
+}
+```
+
+**Causa:** El recurso no existe en MercadoLibre API
+
+**Qué hacer:**
+- Verificar que el ID es correcto
+- Probar con un ID de ejemplo válido
+
+---
+
+## 🎓 Tips para Testing Efectivo
+
+### 1. Observa Siempre los Headers
+Los headers `X-RateLimit-*` te dicen exactamente cuántas requests te quedan.
+
+### 2. Prueba /items/* Primero
+Como solo permite 10 req/min, pruébalo al inicio antes de gastar límites en otros endpoints.
+
+### 3. Usa IDs Reales de Ejemplo
+Todos los IDs sugeridos son datos reales de MercadoLibre Argentina:
+- Sites: `MLA` (Argentina), `MLB` (Brasil), `MLM` (México)
+- Categories: `MLA1051` (Celulares), `MLA1648` (Computación)
+- Items: `MLA810645375` (Producto real)
+
+### 4. Compara con la API Original
+Puedes comparar directamente en curl:
+```bash
+# Proxy
+curl http://localhost:8080/sites/MLA
+
+# API Original
+curl https://api.mercadolibre.com/sites/MLA
+```
+
+Las respuestas deberían ser idénticas (excepto headers de rate limit).
+
+### 5. Resetea Stats para Testing Limpio
+Si necesitas empezar de cero:
+```bash
+# En Swagger: POST /stats/reset
+# O en terminal:
+curl -X POST http://localhost:8080/stats/reset
+```
+
+---
+
+## 🐛 Troubleshooting en Swagger
+
+### "Cannot connect to server"
+**Causa:** El servidor no está corriendo  
+**Solución:**
+```bash
+yarn run start:dev
+```
+
+### "No veo los headers X-RateLimit-*"
+**Causa:** Tal vez estás mirando en el JSON body  
+**Solución:** En Swagger, abre la pestaña "Response headers" (al lado de "Response body")
+
+### "Siempre recibo 429"
+**Causa:** Excediste el límite de `/items/*` (10/min)  
+**Solución:**
+1. Espera 60 segundos, o
+2. Resetea stats: `POST /stats/reset`
+3. Luego puedes hacer 10 requests nuevamente
+
+### "404 Not Found en todos los endpoints"
+**Causa:** MercadoLibre API está down o URLs no son accesibles  
+**Solución:** Verifica conectividad a `https://api.mercadolibre.com`
+
+---
+
+## ✅ Checklist de Testing
+
+- [ ] ✅ Swagger UI carga en http://localhost:8080/api/docs
+- [ ] ✅ Endpoint `GET /sites/{siteId}` funciona con MLA
+- [ ] ✅ Endpoint `GET /categories/{categoryId}` funciona con MLA1051
+- [ ] ✅ Endpoint `GET /items/{itemId}` funciona (primeras 10 requests)
+- [ ] ✅ Rate limit se activa en request #11 de `/items/*` (429 error)
+- [ ] ✅ Headers `X-RateLimit-*` están presentes
+- [ ] ✅ Header `Retry-After` aparece en respuestas 429
+- [ ] ✅ Query parameters funcionan en búsqueda
+- [ ] ✅ Endpoint `GET /stats` retorna estadísticas
+- [ ] ✅ Endpoint `POST /stats/reset` funciona (204 response)
+- [ ] ✅ Errores (404) se reenvían correctamente
+
+---
+
+¡Listo! Ahora tienes una guía completa para probar el proxy desde Swagger UI. 🎉
 
 ### 2. **GET /categories/{categoryId}** - Información de Categorías
 **Propósito:** Obtener información detallada sobre una categoría (incluye subcategorías)  

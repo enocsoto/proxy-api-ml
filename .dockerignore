@@ -39,7 +39,7 @@ test/
 
 # Misc
 .prettierrc
-eslint.config.mjs
-tsconfig.json
-tsconfig.build.json
-nest-cli.json
+# tsconfig.json and nest-cli.json are needed for build
+# tsconfig.json
+# tsconfig.build.json
+# nest-cli.json

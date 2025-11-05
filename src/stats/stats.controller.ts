@@ -10,16 +10,18 @@ export class StatsController {
 
   @Get()
   @ApiOperation({
-    summary: 'Get proxy statistics',
+    summary: 'Obtener estadísticas del proxy',
     description: `
-Returns comprehensive statistics about the proxy usage:
-- Total requests processed
-- Total requests rate limited
-- Top 10 most requested paths
-- Top 10 IPs by request count
-- Server uptime
+Retorna métricas de uso del proxy:
+- Total de requests procesados
+- Requests bloqueados por rate limiting
+- Top 10 paths más solicitados
+- Top 10 IPs más activas
+- Uptime del servidor
 
-This endpoint is useful for monitoring and analytics.
+\`\`\`bash
+curl http://localhost:8080/stats
+\`\`\`
     `,
   })
   @ApiResponse({
@@ -51,9 +53,16 @@ This endpoint is useful for monitoring and analytics.
   @Post('reset')
   @HttpCode(204)
   @ApiOperation({
-    summary: 'Reset all statistics',
-    description:
-      'Clears all statistics counters and resets uptime. Use with caution.',
+    summary: 'Resetear estadísticas',
+    description: `
+Limpia todos los contadores de estadísticas. ⚠️ Acción irreversible.
+
+\`\`\`bash
+curl -X POST http://localhost:8080/stats/reset
+\`\`\`
+
+Response: 204 No Content
+    `,
   })
   @ApiResponse({
     status: 204,

@@ -135,9 +135,13 @@ export class RateLimiterService implements OnModuleInit {
       }
 
       // All checks passed
+      const remaining = await this.getRemainingPoints(ip, path);
+      const resetTime = await this.getResetTime(ip, path);
+      
       return {
         allowed: true,
-        remaining: await this.getRemainingPoints(ip, path),
+        remaining,
+        resetTime,
       };
     } catch (error) {
       this.logger.error('Error checking rate limit', error);
@@ -156,6 +160,22 @@ export class RateLimiterService implements OnModuleInit {
       );
     } catch {
       return this.configService.get<number>('rateLimit.ip.points') || 1000;
+    }
+  }
+
+  private async getResetTime(ip: string, path: string): Promise<Date> {
+    try {
+      const ipPoints = await this.ipLimiter.get(ip);
+      if (ipPoints?.msBeforeNext) {
+        return new Date(Date.now() + ipPoints.msBeforeNext);
+      }
+      // Default to 1 minute from now (rate limit duration)
+      const duration = this.configService.get<number>('rateLimit.ip.duration') || 60;
+      return new Date(Date.now() + duration * 1000);
+    } catch {
+      // Default to 1 minute from now
+      const duration = this.configService.get<number>('rateLimit.ip.duration') || 60;
+      return new Date(Date.now() + duration * 1000);
     }
   }
 }

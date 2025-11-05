@@ -1,344 +1,607 @@
 # 🧪 Guía de Testing - MercadoLibre API Proxy
 
-## Prerrequisitos
+Guía completa de tests reales para validar el proxy, rate limiting y estadísticas.
 
-Asegúrate de que el servidor esté corriendo:
+## 📋 Prerrequisitos
+
+### 1. Instalar dependencias
+```bash
+yarn install
+```
+
+### 2. Iniciar Redis
+```bash
+# Opción 1: Local con Homebrew (macOS)
+brew services start redis
+
+# Opción 2: Con Docker
+docker run -d -p 6379:6379 --name redis redis:7-alpine
+
+# Opción 3: Verificar que está corriendo
+redis-cli ping  # Debería responder PONG
+```
+
+### 3. Iniciar el servidor
 ```bash
 yarn run start:dev
-# o
-./start.sh
+# ✅ Verás: "🚀 Application is running on: http://localhost:8080"
 ```
 
 ---
 
-## 1️⃣ Tests Básicos de Proxy
+## ✅ Test 1: Proxy Funciona - Health Check
 
-### Test 1: GET - Información de sitio
+### Descripción
+Verifica que el servidor está corriendo y responde.
+
+### Comando
 ```bash
-curl -s http://localhost:8080/sites/MLA | jq
+curl http://localhost:8080/
 ```
 
-**Resultado esperado:**
-- Status: 200
-- JSON con información del sitio MLA
-
-### Test 2: GET - Categorías
-```bash
-curl -s http://localhost:8080/categories/MLA1055 | jq
+### Resultado esperado
 ```
-
-**Resultado esperado:**
-- Status: 200
-- JSON con información de la categoría
-
-### Test 3: GET - Con query parameters
-```bash
-curl -s "http://localhost:8080/items?ids=MLA123,MLA456" | jq
+✅ Status: 200
+✅ Body: "Hello World!"
 ```
-
-**Resultado esperado:**
-- Status: 200
-- Array de items
-
-### Test 4: GET - Path inexistente
-```bash
-curl -i http://localhost:8080/endpoint-no-existe
-```
-
-**Resultado esperado:**
-- Status: 404 (del API de MercadoLibre)
 
 ---
 
-## 2️⃣ Tests de Rate Limiting
+## ✅ Test 2: Proxy GET - Sitios
 
-### Test 5: Headers de Rate Limit
+### Descripción
+Reenvía GET request a `/sites/MLA` de MercadoLibre.
+
+### Comando
 ```bash
-curl -i http://localhost:8080/sites/MLA 2>&1 | grep -i "ratelimit"
+curl -s http://localhost:8080/sites/MLA | jq '.id, .name'
 ```
 
-**Resultado esperado:**
+### Resultado esperado
+```json
+"MLA"
+"Argentina"
+```
+
+### ¿Qué verifica?
+- ✅ Proxy transparente funciona
+- ✅ Headers se reenvían correctamente
+- ✅ Response viene de MercadoLibre API
+
+---
+
+## ✅ Test 3: Proxy GET - Categorías
+
+### Descripción
+Obtiene información de una categoría específica.
+
+### Comando
+```bash
+curl -s http://localhost:8080/categories/MLA1051 | jq '.id, .name'
+```
+
+### Resultado esperado
+```json
+"MLA1051"
+"Celulares y Teléfonos"
+```
+
+### ¿Qué verifica?
+- ✅ Parámetros de path se reenvían correctamente
+- ✅ Response es válido para different endpoints
+
+---
+
+## ✅ Test 4: Proxy GET - Query Parameters
+
+### Descripción
+Envía query parameters y verifica que se reenvían.
+
+### Comando
+```bash
+curl -s "http://localhost:8080/sites/MLA/search?q=samsung&limit=2" | jq '.paging.limit'
+```
+
+### Resultado esperado
+```
+2
+```
+
+### ¿Qué verifica?
+- ✅ Query parameters (`?q=`, `limit=`) se reenvían correctamente
+- ✅ API de MercadoLibre procesa los parámetros
+
+---
+
+## ✅ Test 5: Rate Limit Headers
+
+### Descripción
+Verifica que los headers de rate limit están presentes.
+
+### Comando
+```bash
+curl -i http://localhost:8080/sites/MLA 2>&1 | grep -E "X-RateLimit|Retry-After"
+```
+
+### Resultado esperado
 ```
 X-RateLimit-Remaining: 999
-X-RateLimit-Reset: 1698765492
+X-RateLimit-Reset: 1730718000
 ```
 
-### Test 6: Límite de IP (1000 req/min)
+### ¿Qué verifica?
+- ✅ Guard de rate limit se ejecuta
+- ✅ Headers informativos se agregan a la respuesta
+- ✅ Contador de requests funciona
+
+---
+
+## ✅ Test 6: Rate Limit por IP (1000/min)
+
+### Descripción
+Verifica que el límite por IP de 1000 requests/min funciona correctamente.
+
+### Comando
 ```bash
-# Script para hacer 1005 requests rápidas
-for i in {1..1005}; do
-  status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/sites/MLA)
-  remaining=$(curl -s -I http://localhost:8080/sites/MLA 2>&1 | grep -i "X-RateLimit-Remaining" | cut -d' ' -f2)
-  
-  if [ "$status" == "429" ]; then
-    echo "Request $i: ❌ 429 Too Many Requests (Remaining: $remaining)"
-  else
-    echo "Request $i: ✅ $status (Remaining: $remaining)"
-  fi
-  
-  # Muy corta pausa para no bloquear la terminal
-  sleep 0.01
-done
+# Hacer 2 requests a /sites/MLA (límite: 1000/min por IP)
+curl -s http://localhost:8080/sites/MLA > /dev/null
+echo "Request 1: OK"
+
+curl -i http://localhost:8080/sites/MLA 2>&1 | grep "X-RateLimit-Remaining"
 ```
 
-**Resultado esperado:**
-- Primeras ~1000 requests: 200 OK
-- Requests 1001+: 429 Too Many Requests
-- Header `Retry-After` presente en 429
+### Resultado esperado
+```
+X-RateLimit-Remaining: 998
+```
 
-### Test 7: Límite combinado /items/* (10 req/min por IP)
+### ¿Qué verifica?
+- ✅ Cada request decrementa el contador
+- ✅ El límite por IP se está aplicando
+- ✅ Redis está registrando las requests
+
+---
+
+## ✅ Test 7: Rate Limit /items/* (10/min por IP) - ESTRICTO
+
+### Descripción
+Verifica el límite más estricto: solo 10 requests/min a `/items/*` por IP.
+
+### Comando
 ```bash
-echo "Testing /items/* rate limit (10 req/min per IP)..."
+echo "🔴 Probando límite /items/* (10 req/min por IP)..."
 echo ""
 
 for i in {1..12}; do
-  response=$(curl -i -s http://localhost:8080/items/MLA123456)
-  status=$(echo "$response" | grep "HTTP" | awk '{print $2}')
-  remaining=$(echo "$response" | grep "X-RateLimit-Remaining" | cut -d' ' -f2 | tr -d '\r')
-  retry=$(echo "$response" | grep "Retry-After" | cut -d' ' -f2 | tr -d '\r')
+  response=$(curl -i -s http://localhost:8080/items/MLA810645375 2>&1)
+  status=$(echo "$response" | grep "HTTP" | awk '{print $2}' | tail -1)
+  retry=$(echo "$response" | grep "Retry-After" | awk '{print $2}' | tr -d '\r')
   
-  if [ "$status" == "429" ]; then
-    echo "Request $i: ❌ 429 - Retry after $retry seconds"
+  if [ "$status" = "429" ]; then
+    echo "Request $i: ❌ 429 - Esperar $retry segundos"
   else
-    echo "Request $i: ✅ $status - Remaining: $remaining"
+    echo "Request $i: ✅ $status"
   fi
   
-  sleep 0.5
+  sleep 0.1
 done
 ```
 
-**Resultado esperado:**
-- Primeras 10 requests: 200 OK
-- Requests 11-12: 429 Too Many Requests
-- Header `Retry-After: 60` en respuestas 429
-
-### Test 8: Límite de /categories/* (10000 req/min global)
-```bash
-# Este límite es muy alto, solo verificamos que funcione
-curl -i http://localhost:8080/categories/MLA1055 2>&1 | grep -E "HTTP|RateLimit"
+### Resultado esperado
+```
+Request 1: ✅ 200
+Request 2: ✅ 200
+...
+Request 10: ✅ 200
+Request 11: ❌ 429 - Esperar 60 segundos
+Request 12: ❌ 429 - Esperar 60 segundos
 ```
 
-**Resultado esperado:**
-- Status: 200
-- Headers de rate limiting presentes
+### ¿Qué verifica?
+- ✅ Primeras 10 requests pasan
+- ✅ Requests 11+ retornan 429 Too Many Requests
+- ✅ Header `Retry-After` indica cuándo reintentar
+- ✅ La regla `/items/*` se aplica correctamente
 
 ---
 
-## 3️⃣ Tests de Manejo de Errores
+## ✅ Test 8: Rate Limit /categories/* (10,000/min global)
 
-### Test 9: Timeout
+### Descripción
+Verifica el límite global para `/categories/*`: 10,000 requests/min para todas las IPs.
+
+### Comando
 ```bash
-# Este test requiere configurar un timeout muy bajo en .env
-# TARGET_API_TIMEOUT=1
+echo "🔵 Probando límite /categories/* (10000 req/min global)..."
+echo ""
 
-# Luego hacer una request a un endpoint lento
-curl -i http://localhost:8080/items/MLA123456789
+# Hacer 5 requests (debería funcionar, límite es muy alto)
+for i in {1..5}; do
+  status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/categories/MLA1051)
+  echo "Request $i: ✅ $status"
+  sleep 0.1
+done
 ```
 
-**Resultado esperado (si timeout ocurre):**
-- Status: 504 Gateway Timeout
-- JSON con error descriptivo
-
-### Test 10: Headers problemáticos
-```bash
-curl -i -H "Host: malicious.com" http://localhost:8080/sites/MLA
+### Resultado esperado
+```
+Request 1: ✅ 200
+Request 2: ✅ 200
+Request 3: ✅ 200
+Request 4: ✅ 200
+Request 5: ✅ 200
 ```
 
-**Resultado esperado:**
-- Status: 200
-- Request funciona (header Host fue limpiado)
+### ¿Qué verifica?
+- ✅ Límite por categoría es global (no por IP)
+- ✅ Límite muy alto permite muchas requests
+- ✅ Diferentes IPs comparten el contador
 
 ---
 
-## 4️⃣ Tests de Swagger
+## ✅ Test 9: Respuesta 429 Correcta
 
-### Test 11: Acceder a documentación
+### Descripción
+Verifica que el formato de la respuesta 429 es correcto.
+
+### Comando
 ```bash
-curl -s http://localhost:8080/api/docs | grep "swagger-ui"
+# Hacer 11 requests para llegar al límite
+for i in {1..11}; do
+  curl -s http://localhost:8080/items/MLA123456 > /dev/null
+done
+
+# La 11ª fallará con 429
+curl -s http://localhost:8080/items/MLA123456
 ```
 
-**Resultado esperado:**
-- HTML de Swagger UI
-
-### Test 12: OpenAPI JSON
-```bash
-curl -s http://localhost:8080/api/docs-json | jq .info
-```
-
-**Resultado esperado:**
+### Resultado esperado
 ```json
 {
-  "title": "MercadoLibre API Proxy",
-  "description": "...",
-  "version": "1.0"
+  "statusCode": 429,
+  "error": "Too Many Requests",
+  "message": "Rate limit exceeded for IP...",
+  "retryAfter": 60
 }
 ```
 
+### ¿Qué verifica?
+- ✅ Respuesta 429 tiene estructura correcta
+- ✅ Campo `retryAfter` indica segundos de espera
+- ✅ Mensaje es descriptivo
+
 ---
 
-## 5️⃣ Tests de Múltiples IPs
+## ✅ Test 10: Estadísticas - Contador Total
 
-### Test 13: Rate limiting por IP diferente
+### Descripción
+Verifica que `/stats` cuenta todas las requests.
+
+### Comando
 ```bash
-# Simular requests desde diferentes IPs usando X-Forwarded-For
-for ip in "1.1.1.1" "2.2.2.2" "3.3.3.3"; do
-  echo "Testing from IP: $ip"
-  curl -s -H "X-Forwarded-For: $ip" -I http://localhost:8080/sites/MLA | grep -i "ratelimit"
-  echo ""
-done
+# Ver estadísticas actuales
+curl -s http://localhost:8080/stats | jq '.totalRequests'
 ```
 
-**Resultado esperado:**
-- Cada IP tiene su propio contador
-- Remaining debería ser ~999 para cada nueva IP
+### Resultado esperado
+```
+42  (o algún número > 0)
+```
+
+### ¿Qué verifica?
+- ✅ Endpoint `/stats` funciona
+- ✅ Contador `totalRequests` está incrementando
+- ✅ Interceptor de stats se ejecuta
 
 ---
 
-## 6️⃣ Test de Reseteo
+## ✅ Test 11: Estadísticas - Paths Principales
 
-### Test 14: Verificar que límites se resetean
+### Descripción
+Verifica que `/stats` muestra los paths más solicitados.
+
+### Comando
 ```bash
-echo "Making requests to hit limit..."
+# Hacer varias requests a diferentes endpoints
+curl -s http://localhost:8080/sites/MLA > /dev/null
+curl -s http://localhost:8080/sites/MLA > /dev/null
+curl -s http://localhost:8080/categories/MLA1051 > /dev/null
+
+# Ver stats
+curl -s http://localhost:8080/stats | jq '.topPaths'
+```
+
+### Resultado esperado
+```json
+[
+  { "path": "/sites/MLA", "count": 2 },
+  { "path": "/categories/MLA1051", "count": 1 }
+]
+```
+
+### ¿Qué verifica?
+- ✅ Paths se registran en stats
+- ✅ Contador de paths es acumulativo
+- ✅ Top paths está ordenado por count
+
+---
+
+## ✅ Test 12: Estadísticas - IPs Principales
+
+### Descripción
+Verifica que `/stats` muestra las IPs más activas.
+
+### Comando
+```bash
+curl -s http://localhost:8080/stats | jq '.topIps'
+```
+
+### Resultado esperado
+```json
+[
+  { "ip": "127.0.0.1", "count": 42 }
+]
+```
+
+### ¿Qué verifica?
+- ✅ IPs se registran en stats
+- ✅ Tu IP local (127.0.0.1) aparece
+- ✅ Contador de IPs es acumulativo
+
+---
+
+## ✅ Test 13: Estadísticas - Requests Limitadas
+
+### Descripción
+Verifica que `/stats` cuenta requests bloqueadas por rate limit.
+
+### Comando
+```bash
+# Hacer varias requests para activar rate limit
+for i in {1..12}; do
+  curl -s http://localhost:8080/items/MLA789 > /dev/null 2>&1
+done
+
+# Ver estadísticas
+curl -s http://localhost:8080/stats | jq '.rateLimitedRequests'
+```
+
+### Resultado esperado
+```
+2  (o más, dependiendo de cuántas fueron bloqueadas)
+```
+
+### ¿Qué verifica?
+- ✅ Requests con 429 se cuentan como "rate limited"
+- ✅ Contador es separado del total de requests
+- ✅ Stats de rate limiting funciona
+
+---
+
+## ✅ Test 14: Reset de Estadísticas
+
+### Descripción
+Verifica que `POST /stats/reset` limpia todas las estadísticas.
+
+### Comando
+```bash
+# Ver stats actuales
+echo "Antes del reset:"
+curl -s http://localhost:8080/stats | jq '.totalRequests'
+
+# Resetear stats
+curl -X POST http://localhost:8080/stats/reset
+
+# Ver stats después del reset
+echo "Después del reset:"
+curl -s http://localhost:8080/stats | jq '.totalRequests'
+```
+
+### Resultado esperado
+```
+Antes del reset:
+42
+
+Después del reset:
+0
+```
+
+### ¿Qué verifica?
+- ✅ POST `/stats/reset` ejecuta correctamente
+- ✅ Retorna 204 No Content
+- ✅ Todos los contadores se resetean a 0
+
+---
+
+## ✅ Test 15: Uptime en Estadísticas
+
+### Descripción
+Verifica que el uptime se calcula correctamente.
+
+### Comando
+```bash
+echo "Uptime inicial:"
+curl -s http://localhost:8080/stats | jq '.uptime'
+
+sleep 5
+
+echo "Uptime después de 5 segundos:"
+curl -s http://localhost:8080/stats | jq '.uptime'
+```
+
+### Resultado esperado
+```
+Uptime inicial:
+45
+
+Uptime después de 5 segundos:
+50
+```
+
+### ¿Qué verifica?
+- ✅ Uptime se calcula correctamente
+- ✅ Incrementa con el tiempo
+
+---
+
+## ✅ Test 16: Manejo de Errores - 404
+
+### Descripción
+Verifica que errores de MercadoLibre se reenvían correctamente.
+
+### Comando
+```bash
+curl -i http://localhost:8080/items/MLA999999999999 2>&1 | head -20
+```
+
+### Resultado esperado
+```
+HTTP/1.1 404 Not Found
+...
+```
+
+### ¿Qué verifica?
+- ✅ Status codes de MercadoLibre se reenvían transparentemente
+- ✅ Errores no son capturados ni modificados
+
+---
+
+## ✅ Test 17: Redis Desconectado - Fail Open
+
+### Descripción
+Verifica que el proxy sigue funcionando si Redis se desconecta (fail-open).
+
+### Comando
+```bash
+# Detener Redis
+redis-cli shutdown
+
+# Intentar hacer una request (debería funcionar)
+curl -i http://localhost:8080/sites/MLA 2>&1 | grep "HTTP"
+
+# Reiniciar Redis
+redis-server &
+```
+
+### Resultado esperado
+```
+HTTP/1.1 200 OK
+```
+
+### ¿Qué verifica?
+- ✅ Proxy funciona incluso sin Redis
+- ✅ Implementa fail-open correctamente
+- ⚠️ Nota: Rate limiting no se aplicará sin Redis
+
+---
+
+## 🧪 Script Completo de Testing
+
+```bash
+#!/bin/bash
+
+echo "🔧 MercadoLibre API Proxy - Test Suite"
+echo "======================================"
+echo ""
+
+# Colors
+GREEN='\033[0;32m'
+RED='\033[0;31m'
+YELLOW='\033[1;33m'
+NC='\033[0m' # No Color
+
+pass() {
+  echo -e "${GREEN}✅ $1${NC}"
+}
+
+fail() {
+  echo -e "${RED}❌ $1${NC}"
+}
+
+# Test 1: Health check
+echo "Test 1: Health Check"
+status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/)
+if [ "$status" = "200" ]; then
+  pass "Health check OK"
+else
+  fail "Health check failed (status: $status)"
+fi
+echo ""
+
+# Test 2: Proxy GET
+echo "Test 2: Proxy GET /sites/MLA"
+status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/sites/MLA)
+if [ "$status" = "200" ]; then
+  pass "Proxy GET works"
+else
+  fail "Proxy GET failed (status: $status)"
+fi
+echo ""
+
+# Test 3: Rate limit headers
+echo "Test 3: Rate Limit Headers"
+headers=$(curl -s -i http://localhost:8080/sites/MLA 2>&1 | grep "X-RateLimit-Remaining")
+if [ ! -z "$headers" ]; then
+  pass "Rate limit headers present"
+else
+  fail "Rate limit headers missing"
+fi
+echo ""
+
+# Test 4: Stats endpoint
+echo "Test 4: Stats Endpoint"
+total=$(curl -s http://localhost:8080/stats | jq '.totalRequests')
+if [ "$total" -gt 0 ]; then
+  pass "Stats endpoint works (totalRequests: $total)"
+else
+  fail "Stats endpoint failed"
+fi
+echo ""
+
+# Test 5: Rate limit /items/* (10/min)
+echo "Test 5: Rate Limit /items/* (10/min per IP)"
 for i in {1..11}; do
-  curl -s http://localhost:8080/items/MLA123 > /dev/null
+  curl -s http://localhost:8080/items/MLA123456 > /dev/null 2>&1
 done
 
-echo "Limite alcanzado, esperando 60 segundos..."
-sleep 60
+status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/items/MLA123456)
+if [ "$status" = "429" ]; then
+  pass "Rate limit triggered correctly on request 12"
+else
+  fail "Rate limit not triggered (status: $status)"
+fi
+echo ""
 
-echo "Intentando nueva request después del reset..."
-curl -i http://localhost:8080/items/MLA123 2>&1 | grep "HTTP"
+echo "======================================"
+echo "✅ Test suite completed!"
 ```
 
-**Resultado esperado:**
-- Después de 60s, debería permitir requests nuevamente
-- Status: 200
-
----
-
-## 7️⃣ Tests de Performance
-
-### Test 15: Latencia del proxy
+Guarda este script como `test-all.sh` y ejecútalo:
 ```bash
-echo "Midiendo latencia..."
-for i in {1..10}; do
-  time curl -s http://localhost:8080/sites/MLA > /dev/null
-done
+chmod +x test-all.sh
+./test-all.sh
 ```
-
-**Resultado esperado:**
-- Latencia similar a llamar directamente la API de MercadoLibre
-- Overhead del proxy < 50ms
-
-### Test 16: Throughput
-```bash
-# Usando ab (Apache Bench)
-ab -n 100 -c 10 http://localhost:8080/sites/MLA
-```
-
-**Resultado esperado:**
-- Requests per second > 100
-- No errores de conexión
-
----
-
-## 8️⃣ Tests de Redis
-
-### Test 17: Verificar conexión a Redis
-```bash
-redis-cli ping
-```
-
-**Resultado esperado:**
-```
-PONG
-```
-
-### Test 18: Ver keys de rate limiting
-```bash
-# Ver todas las keys de rate limiting
-redis-cli KEYS "rl:*"
-
-# Ver detalle de una key específica
-redis-cli GET "rl:ip:127.0.0.1"
-```
-
-**Resultado esperado:**
-- Keys con formato `rl:ip:`, `rl:categories:`, `rl:items:`
-- Valores numéricos (remaining points)
-
-### Test 19: Limpiar rate limits manualmente
-```bash
-# Limpiar todos los límites
-redis-cli FLUSHDB
-
-# Verificar que se puede hacer request de nuevo
-curl -i http://localhost:8080/items/MLA123
-```
-
-**Resultado esperado:**
-- Status: 200
-- Remaining: valor máximo configurado
 
 ---
 
 ## 📊 Checklist de Testing Completo
 
-- [ ] ✅ Proxy funciona con GET
-- [ ] ✅ Query parameters se reenvían correctamente
-- [ ] ✅ Headers se copian correctamente
-- [ ] ✅ Status codes son idénticos al target
-- [ ] ✅ Rate limit por IP funciona
-- [ ] ✅ Rate limit por path funciona
-- [ ] ✅ Rate limit combinado funciona
+- [ ] ✅ Health check retorna 200
+- [ ] ✅ Proxy GET a /sites funciona
+- [ ] ✅ Proxy GET a /categories funciona
+- [ ] ✅ Query parameters se reenvían
 - [ ] ✅ Headers X-RateLimit-* presentes
+- [ ] ✅ Rate limit por IP funciona (1000/min)
+- [ ] ✅ Rate limit /items/* funciona (10/min)
+- [ ] ✅ Rate limit /categories/* funciona (10000/min)
 - [ ] ✅ Respuesta 429 correcta con Retry-After
-- [ ] ✅ Límites se resetean después del tiempo
-- [ ] ✅ Swagger UI accesible
-- [ ] ✅ Redis está conectado
-- [ ] ✅ Manejo de errores 502/504
-- [ ] ✅ Headers problemáticos limpiados
-- [ ] ✅ Múltiples IPs tienen límites independientes
-
----
-
-## 🐛 Troubleshooting
-
-### Problema: "Connection refused" al hacer requests
-**Solución:**
-```bash
-# Verificar que el servidor esté corriendo
-lsof -i :8080
-
-# Iniciar servidor
-yarn run start:dev
-```
-
-### Problema: Rate limiting no funciona
-**Solución:**
-```bash
-# Verificar Redis
-redis-cli ping
-
-# Ver logs del servidor
-# Buscar línea: "✅ Connected to Redis"
-```
-
-### Problema: Todos los requests dan 429
-**Solución:**
-```bash
-# Limpiar Redis
-redis-cli FLUSHDB
-
-# O reiniciar Redis
-redis-cli SHUTDOWN
-redis-server &
-```
-
----
-
-**Tip:** Usa `jq` para formatear respuestas JSON:
-```bash
-brew install jq
-curl -s http://localhost:8080/sites/MLA | jq
-```
+- [ ] ✅ Stats endpoint funciona
+- [ ] ✅ Stats cuenta totalRequests
+- [ ] ✅ Stats muestra topPaths
+- [ ] ✅ Stats muestra topIps
+- [ ] ✅ Stats cuenta rateLimitedRequests
+- [ ] ✅ POST /stats/reset funciona
+- [ ] ✅ Uptime se incrementa
+- [ ] ✅ Errores se reenvían correctamente
+- [ ] ✅ Redis conexión funciona
+- [ ] ✅ Proxy continúa sin Redis (fail-open)

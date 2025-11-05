@@ -24,42 +24,25 @@ export class ProxyController {
     private readonly statsService: StatsService,
   ) {}
 
-  // Catch-all route - Proxy transparente
   @All('*')
   @ApiOperation({
     summary: 'Proxy transparente a MercadoLibre API',
     description: `
-Reenvía cualquier request HTTP a https://api.mercadolibre.com de forma transparente.
-Todos los query parameters, headers y body se reenvían al API target.
+Reenvía requests a https://api.mercadolibre.com con rate limiting.
 
-## 🔒 Rate Limiting
+**Rate Limits:**
+- Por IP: 1,000 req/min
+- Categories: 10,000 req/min (global)  
+- Items: 10 req/min por IP
 
-Este proxy implementa 3 reglas de rate limiting:
-
-1. **Por IP de origen:** 1000 requests/minuto
-2. **Path /categories/*:** 10,000 requests/minuto (global)
-3. **IP + Path /items/*:** 10 requests/minuto (más restrictivo)
-
-## 🧪 Testing desde Swagger
-
-**Nota:** Swagger no permite probar paths dinámicos fácilmente.
-Para probar este proxy, usa **curl** o **Postman**:
-
+**Ejemplos:**
 \`\`\`bash
-# Ejemplos con curl:
 curl http://localhost:8080/sites/MLA
 curl http://localhost:8080/categories/MLA1051
 curl http://localhost:8080/items/MLA810645375
-
-# Con header X-Forwarded-For para simular IP:
-curl -H "X-Forwarded-For: 192.168.1.100" http://localhost:8080/sites/MLA
 \`\`\`
 
-## 📊 Ejemplos de Endpoints Disponibles
-
-- \`GET /sites/MLA\` - Información de Argentina
-- \`GET /categories/MLA1051\` - Categoría Celulares
-- \`GET /items/MLA810645375\` - Item específico (⚠️ límite 10/min)
+**Headers:** \`X-RateLimit-Remaining\`, \`X-RateLimit-Reset\`, \`Retry-After\` (en 429)
     `,
   })
   @ApiResponse({
