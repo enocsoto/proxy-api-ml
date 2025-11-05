@@ -3,6 +3,8 @@ import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { StatsInterceptor } from './stats/stats/stats.interceptor';
+import { StatsService } from './stats/stats.service';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -15,6 +17,10 @@ async function bootstrap() {
       transform: true,
     }),
   );
+
+  // Enable global stats interceptor
+  const statsService = app.get(StatsService);
+  app.useGlobalInterceptors(new StatsInterceptor(statsService));
 
   // Swagger configuration
   const config = new DocumentBuilder()

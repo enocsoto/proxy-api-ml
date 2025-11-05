@@ -4,6 +4,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ProxyModule } from './proxy/proxy.module';
 import { RateLimiterModule } from './rate-limiter/rate-limiter.module';
+import { StatsModule } from './stats/stats.module';
 import configuration from './config/configuration';
 
 @Module({
@@ -14,6 +15,7 @@ import configuration from './config/configuration';
     }),
     ProxyModule,
     RateLimiterModule,
+    StatsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
