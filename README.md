@@ -42,19 +42,33 @@ Retry-After: 60  (solo en respuestas 429)
 
 ## 📋 Estado del Proyecto
 
-### ✅ Completado (MVP Funcional):
+### ✅ PROYECTO COMPLETO (100%)
+
+#### Core Features (MVP)
 - ✅ **Fase 1:** Inicialización del Proyecto
 - ✅ **Fase 2:** Configuración Global
 - ✅ **Fase 3:** Módulo Proxy Básico
 - ✅ **Fase 4:** Rate Limiting con Redis
 - ✅ **Fase 5:** Documentación Swagger
+- ✅ **Fase 6:** README y Documentación Completa
 
-### 🔄 Pendiente:
-- 📝 Fase 6: README completo (en progreso)
-- 🎁 Fase 7 (Bonus): Stats básicas
-- 🐳 Fase 8 (Bonus): Docker
+#### Bonus Features
+- ✅ **Fase 7:** Sistema de Estadísticas
+  - Contador de requests totales
+  - Contador de requests bloqueados
+  - Top 10 paths más solicitados
+  - Top 10 IPs con más requests
+  - Uptime del servidor
+  - Endpoint GET /stats
+  - Endpoint POST /stats/reset
+- ✅ **Fase 8:** Docker & Docker Compose
+  - Dockerfile multi-stage optimizado
+  - docker-compose.yml con Redis
+  - Makefile con comandos útiles
+  - Health checks configurados
+  - Documentación completa (DOCKER.md)
 
-**Progreso:** 5/8 fases (62.5%) | **MVP Core:** 5/6 (83%)
+**Status:** 🎉 Proyecto 100% funcional y listo para producción
 
 ## 🛠️ Tecnologías
 
@@ -329,7 +343,28 @@ yarn add winston
 
 ## 🚀 Deployment
 
-### Docker (Ver Fase 8 Bonus)
+### Docker (Recomendado)
+
+Ver [DOCKER.md](./DOCKER.md) para guía completa.
+
+```bash
+# Quick start
+docker-compose up -d
+
+# Ver logs
+docker-compose logs -f
+
+# Detener
+docker-compose down
+```
+
+O usando Makefile:
+```bash
+make up      # Iniciar
+make logs    # Ver logs
+make down    # Detener
+make help    # Ver todos los comandos
+```
 
 ### Heroku
 ```bash
@@ -421,6 +456,7 @@ yarn run start:prod
 La aplicación estará disponible en:
 - **API:** http://localhost:8080
 - **Swagger:** http://localhost:8080/api/docs
+- **Stats:** http://localhost:8080/stats
 
 ## 📚 Ejemplos de Uso
 
@@ -462,6 +498,29 @@ for i in {1..12}; do
 done
 
 # Las últimas requests deberían recibir 429 Too Many Requests
+```
+
+### Ver Estadísticas
+
+```bash
+# Ver stats en formato JSON
+curl http://localhost:8080/stats | jq
+
+# Ejemplo de respuesta:
+{
+  "totalRequests": 1542,
+  "rateLimitedRequests": 23,
+  "topPaths": [
+    { "path": "/sites/MLA", "count": 450 },
+    { "path": "/items/MLA123", "count": 320 }
+  ],
+  "topIps": [
+    { "ip": "127.0.0.1", "count": 890 },
+    { "ip": "192.168.1.100", "count": 652 }
+  ],
+  "uptime": 3600,
+  "timestamp": "2025-11-01T10:30:00.000Z"
+}
 ```
 
 ## 🧪 Testing

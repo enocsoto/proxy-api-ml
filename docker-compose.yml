@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  # Redis service
+  redis:
+    image: redis:7-alpine
+    container_name: meli-proxy-redis
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - meli-network
+
+  # Proxy service
+  proxy:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: meli-proxy-app
+    ports:
+      - '8080:8080'
+    environment:
+      - NODE_ENV=production
+      - PORT=8080
+      - TARGET_API_BASE_URL=https://api.mercadolibre.com
+      - TARGET_API_TIMEOUT=30000
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=
+      - REDIS_DB=0
+      - RATE_LIMIT_IP_POINTS=1000
+      - RATE_LIMIT_IP_DURATION=60
+      - RATE_LIMIT_CATEGORIES_POINTS=10000
+      - RATE_LIMIT_CATEGORIES_DURATION=60
+      - RATE_LIMIT_ITEMS_POINTS=10
+      - RATE_LIMIT_ITEMS_DURATION=60
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'node', '-e', "require('http').get('http://localhost:8080', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - meli-network
+
+volumes:
+  redis-data:
+    driver: local
+
+networks:
+  meli-network:
+    driver: bridge
