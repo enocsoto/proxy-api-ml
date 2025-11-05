@@ -149,7 +149,11 @@ export class RateLimiterService implements OnModuleInit {
   private async getRemainingPoints(ip: string, path: string): Promise<number> {
     try {
       const ipPoints = await this.ipLimiter.get(ip);
-      return ipPoints?.remainingPoints || this.configService.get<number>('rateLimit.ip.points') || 1000;
+      return (
+        ipPoints?.remainingPoints ||
+        this.configService.get<number>('rateLimit.ip.points') ||
+        1000
+      );
     } catch {
       return this.configService.get<number>('rateLimit.ip.points') || 1000;
     }

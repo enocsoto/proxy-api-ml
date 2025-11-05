@@ -8,12 +8,16 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { RateLimiterService } from '../rate-limiter.service';
+import { StatsService } from '../../stats/stats.service';
 
 @Injectable()
 export class RateLimitGuard implements CanActivate {
   private readonly logger = new Logger(RateLimitGuard.name);
 
-  constructor(private readonly rateLimiterService: RateLimiterService) {}
+  constructor(
+    private readonly rateLimiterService: RateLimiterService,
+    private readonly statsService: StatsService,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<Request>();
@@ -47,6 +51,9 @@ export class RateLimitGuard implements CanActivate {
     // If rate limit exceeded
     if (!result.allowed) {
       this.logger.warn(`Rate limit exceeded for IP ${ip} on path ${path}`);
+
+      // Register rate limited request in stats
+      await this.statsService.incrementRateLimited();
 
       if (result.retryAfter) {
         response.setHeader('Retry-After', result.retryAfter.toString());

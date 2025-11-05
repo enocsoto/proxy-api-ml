@@ -1,9 +1,5 @@
 import { Controller, Get, Post, HttpCode } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { StatsService } from './stats.service';
 import { StatsData } from './interfaces/stats.interface';
 
@@ -56,7 +52,8 @@ This endpoint is useful for monitoring and analytics.
   @HttpCode(204)
   @ApiOperation({
     summary: 'Reset all statistics',
-    description: 'Clears all statistics counters and resets uptime. Use with caution.',
+    description:
+      'Clears all statistics counters and resets uptime. Use with caution.',
   })
   @ApiResponse({
     status: 204,

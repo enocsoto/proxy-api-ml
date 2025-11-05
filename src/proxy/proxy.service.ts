@@ -20,7 +20,9 @@ export class ProxyService {
     private readonly httpService: HttpService,
     private readonly configService: ConfigService,
   ) {
-    this.baseUrl = this.configService.get<string>('targetApi.baseUrl') || 'https://api.mercadolibre.com';
+    this.baseUrl =
+      this.configService.get<string>('targetApi.baseUrl') ||
+      'https://api.mercadolibre.com';
     this.timeout = this.configService.get<number>('targetApi.timeout') || 30000;
   }
 
@@ -81,7 +83,10 @@ export class ProxyService {
       return {
         status: 502,
         headers: { 'content-type': 'application/json' },
-        data: { error: 'Bad Gateway', message: 'Error connecting to target API' },
+        data: {
+          error: 'Bad Gateway',
+          message: 'Error connecting to target API',
+        },
       };
     }
   }
@@ -105,7 +110,7 @@ export class ProxyService {
 
   private extractHeaders(response: AxiosResponse): Record<string, string> {
     const headers: Record<string, string> = {};
-    
+
     if (response.headers) {
       Object.entries(response.headers).forEach(([key, value]) => {
         if (typeof value === 'string') {
