@@ -5,17 +5,103 @@ import {
   Res,
   Logger,
   HttpException,
+  UseGuards,
 } from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiHeader,
+} from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { ProxyService } from './proxy.service';
+import { RateLimitGuard } from '../rate-limiter/rate-limit/rate-limit.guard';
 
+@ApiTags('proxy')
 @Controller()
+@UseGuards(RateLimitGuard)
 export class ProxyController {
   private readonly logger = new Logger(ProxyController.name);
 
   constructor(private readonly proxyService: ProxyService) {}
 
   @All('*')
+  @ApiOperation({
+    summary: 'Proxy any request to MercadoLibre API',
+    description: `
+Forward any HTTP request to the MercadoLibre API transparently.
+All query parameters, headers, and body are forwarded to the target API.
+
+**Examples:**
+- GET /sites/MLA
+- GET /categories/MLA1055
+- GET /items/MLA123456789
+- GET /items?ids=MLA1,MLA2
+    `,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Successful response from MercadoLibre API',
+    headers: {
+      'X-RateLimit-Remaining': {
+        description: 'Number of requests remaining',
+        schema: { type: 'integer' },
+      },
+      'X-RateLimit-Reset': {
+        description: 'Unix timestamp when rate limit resets',
+        schema: { type: 'integer' },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 429,
+    description: 'Rate limit exceeded',
+    headers: {
+      'Retry-After': {
+        description: 'Seconds to wait before retrying',
+        schema: { type: 'integer' },
+      },
+    },
+    content: {
+      'application/json': {
+        example: {
+          statusCode: 429,
+          error: 'Too Many Requests',
+          message: 'Rate limit exceeded. Please try again later.',
+          retryAfter: 60,
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 502,
+    description: 'Error connecting to target API',
+    content: {
+      'application/json': {
+        example: {
+          error: 'Bad Gateway',
+          message: 'Error connecting to target API',
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 504,
+    description: 'Request timeout',
+    content: {
+      'application/json': {
+        example: {
+          error: 'Gateway Timeout',
+          message: 'Request timeout',
+        },
+      },
+    },
+  })
+  @ApiHeader({
+    name: 'X-Forwarded-For',
+    required: false,
+    description: 'Client IP address (for rate limiting behind proxies)',
+  })
   async proxyRequest(@Req() req: Request, @Res() res: Response) {
     try {
       // Extract request information
