@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { ProxyModule } from './proxy/proxy.module';
+import { RateLimiterModule } from './rate-limiter/rate-limiter.module';
 import configuration from './config/configuration';
 
 @Module({
@@ -10,6 +12,8 @@ import configuration from './config/configuration';
       isGlobal: true,
       load: [configuration],
     }),
+    ProxyModule,
+    RateLimiterModule,
   ],
   controllers: [AppController],
   providers: [AppService],
